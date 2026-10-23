@@ -13,6 +13,7 @@ def init_db():
             user_id INTEGER,
             username TEXT,
             layanan TEXT,
+            file_path TEXT,
             status TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
@@ -20,18 +21,17 @@ def init_db():
     conn.commit()
     conn.close()
 
-def create_order(user_id, username, layanan):
-    """Membuat pesanan baru dengan UUID unik"""
-    # Generate UUID versi 4 (atau sesuaikan format kustom Anda)
+def create_order(user_id, username, layanan, file_path):
+    """Membuat pesanan baru dengan UUID unik dan menyimpan path file"""
     queue_id = str(uuid.uuid4())
     status = "queue"
     
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
     cursor.execute('''
-        INSERT INTO pesanan (queue_id, user_id, username, layanan, status)
-        VALUES (?, ?, ?, ?, ?)
-    ''', (queue_id, user_id, username, layanan, status))
+        INSERT INTO pesanan (queue_id, user_id, username, layanan, file_path, status)
+        VALUES (?, ?, ?, ?, ?, ?)
+    ''', (queue_id, user_id, username, layanan, file_path, status))
     conn.commit()
     conn.close()
     
