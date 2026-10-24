@@ -22,7 +22,7 @@ def init_db():
     conn.close()
 
 def create_order(user_id, username, layanan, file_path):
-    """Membuat pesanan baru dengan UUID unik dan menyimpan path file"""
+    """Membuat pesanan baru dengan status awal 'queue'"""
     queue_id = str(uuid.uuid4())
     status = "queue"
     
@@ -36,3 +36,16 @@ def create_order(user_id, username, layanan, file_path):
     conn.close()
     
     return queue_id
+
+def get_orders_by_status(status):
+    """Mengambil daftar pesanan berdasarkan status tertentu (queue, working, done)"""
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    cursor.execute('''
+        SELECT queue_id, username, layanan, created_at 
+        FROM pesanan 
+        WHERE status = ?
+    ''', (status,))
+    rows = cursor.fetchall()
+    conn.close()
+    return rows
