@@ -49,3 +49,20 @@ def get_orders_by_status(status):
     rows = cursor.fetchall()
     conn.close()
     return rows
+
+def update_order_status(queue_id, new_status):
+    """Memperbarui status pesanan (misal: dari 'queue' ke 'working' atau 'done')"""
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    cursor.execute('''
+        UPDATE pesanan 
+        SET status = ? 
+        WHERE queue_id = ?
+    ''', (new_status, queue_id))
+    
+    # Cek apakah ada baris yang berubah (artinya queue_id ditemukan)
+    row_count = cursor.rowcount
+    conn.commit()
+    conn.close()
+    
+    return row_count > 0
