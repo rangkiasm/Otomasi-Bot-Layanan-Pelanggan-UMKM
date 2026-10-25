@@ -4,7 +4,7 @@ from telebot import TeleBot
 from database import get_orders_by_status, get_order_by_queue_id, set_order_unpaid
 
 ADMIN_CHAT_ID = os.getenv("ADMIN_CHAT_ID")
-BASE_URL = os.getenv("BASE_URL", "http://localhost:5000") # Bisa diganti URL ngrok jika diuji secara publik
+BASE_URL = os.getenv("BASE_URL", "http://localhost:5000")
 
 def register_admin_handlers(bot: TeleBot):
     @bot.message_handler(commands=['list'])
@@ -14,22 +14,30 @@ def register_admin_handlers(bot: TeleBot):
             return
             
         args = message.text.split()[1:]
-        if not args or args[0] not in ['1', '2', '3']:
+        # Mendukung opsi 1, 2, 3, dan 4
+        if not args or args[0] not in ['1', '2', '3', '4']:
             bot.reply_to(
                 message,
                 "⚠️ Format salah! Gunakan:\n"
                 "• `/list 1` - Antrean Masuk (*Queue*)\n"
-                "• `/list 2` - Sedang Dikerjakan (*Working*)\n"
-                "• `/list 3` - Selesai (*Done*)",
+                "• `/list 2` - Menunggu Pembayaran (*Unpaid*)\n"
+                "• `/list 3` - Sedang Dikerjakan (*Working*)\n"
+                "• `/list 4` - Selesai (*Done*)",
                 parse_mode="Markdown"
             )
             return
         
         option = args[0]
-        status_mapping = {'1': 'queue', '2': 'working', '3': 'done'}
+        status_mapping = {
+            '1': 'queue', 
+            '2': 'unpaid', 
+            '3': 'working', 
+            '4': 'done'
+        }
         target_status = status_mapping[option]
         
         orders = get_orders_by_status(target_status)
+        print(orders)
         
         if not orders:
             bot.reply_to(message, f"📭 Tidak ada pesanan dengan status *{target_status.upper()}*.", parse_mode="Markdown")
@@ -38,9 +46,16 @@ def register_admin_handlers(bot: TeleBot):
         response_text = f"📋 *DAFTAR PESANAN ({target_status.upper()})*\n\n"
         for row in orders:
             q_id, uname, layanan, created = row
-            response_text += f"🔑 ID: `{q_id}`\n👤 Pemesan: @{uname}\n📦 Layanan: {layanan}\n⏰ Waktu: {created}\n-------------------------\n"
+            response_text += (
+                f"🔑 ID: `{q_id}`\n"
+                f"👤 Pemesan: @{uname}\n"
+                f"📦 Layanan: {layanan}\n"
+                f"📌 Status: `{target_status.upper()}`\n"
+                f"⏰ Waktu: {created}\n"
+                f"-------------------------\n"
+            )
         
-        bot.reply_to(message, response_text, parse_mode="Markdown")
+        bot.reply_to(message, response_text,parse_mode="Markdown")
 
     @bot.message_handler(commands=['accept'])
     def handle_admin_accept(message):
@@ -55,7 +70,6 @@ def register_admin_handlers(bot: TeleBot):
             
         queue_id = args[0]
         
-        # Ambil informasi pesanan (termasuk user_id klien)
         order = get_order_by_queue_id(queue_id)
         if not order:
             bot.reply_to(message, f"❌ Queue ID `{queue_id}` tidak ditemukan di database.", parse_mode="Markdown")
@@ -67,16 +81,13 @@ def register_admin_handlers(bot: TeleBot):
         success, payment_token = set_order_unpaid(queue_id)
         
         if success:
-            # Buat URL webhook unik untuk pembayaran dummy
             pay_url = f"{BASE_URL}/pay/{payment_token}"
             
-            # Generate QR Code dari URL pembayaran
             os.makedirs("downloads", exist_ok=True)
             qr_path = os.path.join("downloads", f"qr_{queue_id}.png")
             img = qrcode.make(pay_url)
             img.save(qr_path)
             
-            # Konfirmasi ke Admin
             bot.reply_to(
                 message,
                 f"✅ *Pesanan Diterima (Status: UNPAID)*\n\n"
@@ -86,7 +97,6 @@ def register_admin_handlers(bot: TeleBot):
                 parse_mode="Markdown"
             )
             
-            # Kirim QR Code beserta instruksi ke Klien
             with open(qr_path, 'rb') as qr_file:
                 bot.send_photo(
                     user_id,
