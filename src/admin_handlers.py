@@ -1,8 +1,10 @@
 import os
+import qrcode
 from telebot import TeleBot
-from database import get_orders_by_status, update_order_status
+from database import get_orders_by_status, get_order_by_queue_id, set_order_unpaid
 
 ADMIN_CHAT_ID = os.getenv("ADMIN_CHAT_ID")
+BASE_URL = os.getenv("BASE_URL", "http://localhost:5000") # Bisa diganti URL ngrok jika diuji secara publik
 
 def register_admin_handlers(bot: TeleBot):
     @bot.message_handler(commands=['list'])
@@ -40,7 +42,6 @@ def register_admin_handlers(bot: TeleBot):
         
         bot.reply_to(message, response_text, parse_mode="Markdown")
 
-    # Fitur Admin: /accept <queue_id> untuk mengubah status ke 'working'
     @bot.message_handler(commands=['accept'])
     def handle_admin_accept(message):
         if ADMIN_CHAT_ID and str(message.from_user.id) != str(ADMIN_CHAT_ID):
@@ -54,20 +55,50 @@ def register_admin_handlers(bot: TeleBot):
             
         queue_id = args[0]
         
-        # Ubah status pesanan di database menjadi 'working'
-        success = update_order_status(queue_id, 'working')
+        # Ambil informasi pesanan (termasuk user_id klien)
+        order = get_order_by_queue_id(queue_id)
+        if not order:
+            bot.reply_to(message, f"❌ Queue ID `{queue_id}` tidak ditemukan di database.", parse_mode="Markdown")
+            return
+            
+        user_id, username, layanan = order
+        
+        # Ubah status ke unpaid dan buat token pembayaran unik
+        success, payment_token = set_order_unpaid(queue_id)
         
         if success:
+            # Buat URL webhook unik untuk pembayaran dummy
+            pay_url = f"{BASE_URL}/pay/{payment_token}"
+            
+            # Generate QR Code dari URL pembayaran
+            os.makedirs("downloads", exist_ok=True)
+            qr_path = os.path.join("downloads", f"qr_{queue_id}.png")
+            img = qrcode.make(pay_url)
+            img.save(qr_path)
+            
+            # Konfirmasi ke Admin
             bot.reply_to(
                 message,
-                f"✅ *Pesanan Berhasil Diterima & Diproses!*\n\n"
+                f"✅ *Pesanan Diterima (Status: UNPAID)*\n\n"
                 f"🔑 Queue ID: `{queue_id}`\n"
-                f"Status diubah menjadi: *WORKING* (Sedang Dikerjakan)",
+                f"🔗 Webhook URL: `{pay_url}`\n\n"
+                f"QR Code pembayaran telah dikirim ke chat pelanggan.",
                 parse_mode="Markdown"
             )
+            
+            # Kirim QR Code beserta instruksi ke Klien
+            with open(qr_path, 'rb') as qr_file:
+                bot.send_photo(
+                    user_id,
+                    qr_file,
+                    caption=(
+                        f"💳 *TAGIHAN PEMBAYARAN - AMIR KHAN*\n\n"
+                        f"Pesanan Anda (`{queue_id}`) telah disetujui oleh Pak Amir.\n"
+                        f"Silakan scan QR code di atas atau kunjungi tautan berikut untuk melakukan pembayaran:\n"
+                        f"{pay_url}\n\n"
+                        f"Status pesanan Anda akan otomatis berubah menjadi *WORKING* setelah Anda mengakses tautan tersebut."
+                    ),
+                    parse_mode="Markdown"
+                )
         else:
-            bot.reply_to(
-                message,
-                f"❌ *Gagal memproses!* Queue ID `{queue_id}` tidak ditemukan di database.",
-                parse_mode="Markdown"
-            )
+            bot.reply_to(message, f"❌ Gagal memperbarui status pesanan.", parse_mode="Markdown")

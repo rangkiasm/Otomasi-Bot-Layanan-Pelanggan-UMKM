@@ -4,7 +4,6 @@ import uuid
 DB_NAME = "amirkhan.db"
 
 def init_db():
-    """Membuat tabel pesanan jika belum ada"""
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
     cursor.execute('''
@@ -15,6 +14,7 @@ def init_db():
             layanan TEXT,
             file_path TEXT,
             status TEXT,
+            payment_token TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
@@ -22,10 +22,8 @@ def init_db():
     conn.close()
 
 def create_order(user_id, username, layanan, file_path):
-    """Membuat pesanan baru dengan status awal 'queue'"""
     queue_id = str(uuid.uuid4())
     status = "queue"
-    
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
     cursor.execute('''
@@ -34,11 +32,9 @@ def create_order(user_id, username, layanan, file_path):
     ''', (queue_id, user_id, username, layanan, file_path, status))
     conn.commit()
     conn.close()
-    
     return queue_id
 
 def get_orders_by_status(status):
-    """Mengambil daftar pesanan berdasarkan status tertentu (queue, working, done)"""
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
     cursor.execute('''
@@ -50,19 +46,40 @@ def get_orders_by_status(status):
     conn.close()
     return rows
 
-def update_order_status(queue_id, new_status):
-    """Memperbarui status pesanan (misal: dari 'queue' ke 'working' atau 'done')"""
+def get_order_by_queue_id(queue_id):
+    """Mengambil data user_id, username, dan layanan berdasarkan queue_id"""
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    cursor.execute('SELECT user_id, username, layanan FROM pesanan WHERE queue_id = ?', (queue_id,))
+    row = cursor.fetchone()
+    conn.close()
+    return row
+
+def set_order_unpaid(queue_id):
+    """Mengubah status ke unpaid dan menghasilkan token pembayaran unik"""
+    payment_token = str(uuid.uuid4())
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
     cursor.execute('''
         UPDATE pesanan 
-        SET status = ? 
+        SET status = 'unpaid', payment_token = ? 
         WHERE queue_id = ?
-    ''', (new_status, queue_id))
-    
-    # Cek apakah ada baris yang berubah (artinya queue_id ditemukan)
-    row_count = cursor.rowcount
+    ''', (payment_token, queue_id))
+    success = cursor.rowcount > 0
     conn.commit()
     conn.close()
-    
-    return row_count > 0
+    return success, payment_token
+
+def set_order_working_by_token(payment_token):
+    """Mengubah status ke working saat webhook/url pembayaran diakses"""
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    cursor.execute('''
+        UPDATE pesanan 
+        SET status = 'working' 
+        WHERE payment_token = ? AND status = 'unpaid'
+    ''', (payment_token,))
+    success = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return success
