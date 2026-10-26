@@ -1,6 +1,6 @@
 import os
 from telebot import TeleBot
-from database import create_order
+from database import create_order, get_order_details_for_user
 
 ADMIN_CHAT_ID = os.getenv("ADMIN_CHAT_ID")
 user_states = {}
@@ -91,7 +91,6 @@ def register_user_handlers(bot: TeleBot):
                     parse_mode="Markdown"
                 )
                 
-                # Kirim Notifikasi & File ke Admin
                 if ADMIN_CHAT_ID:
                     admin_msg = (
                         f"🔔 *PESANAN BARU MASUK!*\n\n"
@@ -104,6 +103,46 @@ def register_user_handlers(bot: TeleBot):
                         
             except Exception as e:
                 bot.reply_to(message, f"❌ Terjadi kesalahan: {e}")
-        else:
-        # Perbaikan: tidak perlu membalas jika pesan teks biasa dari user umum
-            pass
+
+    # Handler Cek Status oleh Klien (/status <queue_id>)
+    @bot.message_handler(commands=['status'])
+    def handle_status(message):
+        args = message.text.split()[1:]
+        if not args:
+            bot.reply_to(message, "⚠️ Gunakan format: `/status <queue_id>`", parse_mode="Markdown")
+            return
+            
+        queue_id = args[0]
+        order = get_order_details_for_user(queue_id)
+        
+        if not order:
+            bot.reply_to(message, f"❌ Queue ID `{queue_id}` tidak ditemukan di sistem.", parse_mode="Markdown")
+            return
+            
+        layanan, status, pickup_date, pickup_location, created_at = order
+        
+        status_descriptions = {
+            'queue': 'Antrean Masuk (Menunggu Persetujuan Admin)',
+            'unpaid': 'Menunggu Pembayaran (Silakan Scan QR Code)',
+            'working': 'Sedang Dikerjakan oleh Pak Amir',
+            'done': 'Selesai & Siap Diambil'
+        }
+        
+        status_text = status_descriptions.get(status, status.upper())
+        
+        response = (
+            f"🔍 *STATUS PESANAN ANDA*\n\n"
+            f"🔑 Queue ID: `{queue_id}`\n"
+            f"📦 Layanan: {layanan}\n"
+            f"📌 Status: *{status_text}*\n"
+            f"⏰ Dibuat pada: {created_at}\n"
+        )
+        
+        # Jika status sudah selesai (done), tampilkan jadwal dan tempat pengambilan
+        if status == 'done' and pickup_date and pickup_location:
+            response += (
+                f"\n📅 *Tanggal Pengambilan:* `{pickup_date}`\n"
+                f"📍 *Tempat Pengambilan:* `{pickup_location}`\n"
+            )
+            
+        bot.reply_to(message, response, parse_mode="Markdown")
