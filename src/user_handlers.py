@@ -1,6 +1,8 @@
 import os
 from telebot import TeleBot
 from database import create_order, get_order_details_for_user
+from PIL import Image
+from pypdf import PdfReader, PdfWriter
 
 ADMIN_CHAT_ID = os.getenv("ADMIN_CHAT_ID")
 user_states = {}
@@ -74,9 +76,19 @@ def register_user_handlers(bot: TeleBot):
                 os.makedirs("downloads", exist_ok=True)
                 local_file_path = os.path.join("downloads", f"{user_id}_{file_name}")
                 
+                # Unduh file mentah dari Telegram
                 downloaded_file = bot.download_file(file_info.file_path)
                 with open(local_file_path, 'wb') as f:
                     f.write(downloaded_file)
+                
+                # --- PROSES KOMPRESI OTOMATIS BERDASARKAN EKSTENSI ---
+                if ext in ['.jpg', '.jpeg', '.png']:
+                    # Kompres gambar dan timpa file dengan hasil kompresi
+                    compress_image(local_file_path, local_file_path, quality=60)
+                elif ext == '.pdf':
+                    # Kompres dokumen PDF
+                    compress_pdf(local_file_path, local_file_path)
+                # ----------------------------------------------------
                 
                 username = message.from_user.username or "Tanpa Username"
                 queue_id = create_order(user_id, username, "Print Dokumen / Gambar", local_file_path)
@@ -84,7 +96,7 @@ def register_user_handlers(bot: TeleBot):
                 
                 bot.reply_to(
                     message,
-                    f"✅ *Pesanan Berhasil Masuk Antrean!*\n\n"
+                    f"✅ *File Berhasil Diunggah & Dikompres!*\n\n"
                     f"📁 File: `{file_name}`\n"
                     f"🔑 Queue ID: `{queue_id}`\n\n"
                     f"Gunakan `/status {queue_id}` untuk memantau pesanan.",
@@ -93,7 +105,7 @@ def register_user_handlers(bot: TeleBot):
                 
                 if ADMIN_CHAT_ID:
                     admin_msg = (
-                        f"🔔 *PESANAN BARU MASUK!*\n\n"
+                        f"🔔 *PESANAN BARU MASUK (KOMPRESI AKTIF)*\n\n"
                         f"🔑 ID: `{queue_id}`\n"
                         f"👤 User: @{username} (ID: `{user_id}`)\n"
                         f"📦 Layanan: Print Dokumen / Gambar"
@@ -102,7 +114,7 @@ def register_user_handlers(bot: TeleBot):
                         bot.send_document(ADMIN_CHAT_ID, doc_file, caption=admin_msg, parse_mode="Markdown")
                         
             except Exception as e:
-                bot.reply_to(message, f"❌ Terjadi kesalahan: {e}")
+                bot.reply_to(message, f"❌ Terjadi kesalahan saat memproses file: {e}")
 
     # Handler Cek Status oleh Klien (/status <queue_id>)
     @bot.message_handler(commands=['status'])
@@ -138,7 +150,6 @@ def register_user_handlers(bot: TeleBot):
             f"⏰ Dibuat pada: {created_at}\n"
         )
         
-        # Jika status sudah selesai (done), tampilkan jadwal dan tempat pengambilan
         if status == 'done' and pickup_date and pickup_location:
             response += (
                 f"\n📅 *Tanggal Pengambilan:* `{pickup_date}`\n"
@@ -146,3 +157,33 @@ def register_user_handlers(bot: TeleBot):
             )
             
         bot.reply_to(message, response, parse_mode="Markdown")
+
+def compress_image(input_path, output_path, quality=60):
+    """Mengompres file gambar (jpg, jpeg, png) dengan mengurangi kualitasnya"""
+    try:
+        img = Image.open(input_path)
+        if img.mode in ("RGBA", "P"):
+            img = img.convert("RGB")
+        img.save(output_path, "JPEG", optimize=True, quality=quality)
+        return True
+    except Exception as e:
+        print(f"Gagal kompres gambar: {e}")
+        return False
+
+def compress_pdf(input_path, output_path):
+    """Mengompres file PDF dengan menghapus metadata dan mengoptimalkan objek"""
+    try:
+        reader = PdfReader(input_path)
+        writer = PdfWriter()
+
+        for page in reader.pages:
+            writer.add_page(page)
+
+        writer.compress_identical_objects()
+
+        with open(output_path, "wb") as f_out:
+            writer.write(f_out)
+        return True
+    except Exception as e:
+        print(f"Gagal kompres PDF: {e}")
+        return False
