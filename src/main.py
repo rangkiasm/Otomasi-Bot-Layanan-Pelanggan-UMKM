@@ -13,7 +13,12 @@ BOT_TOKEN = os.getenv("BOT_TOKEN")
 if not BOT_TOKEN:
     raise ValueError("BOT_TOKEN tidak ditemukan di file .env!")
 
-bot = telebot.TeleBot(BOT_TOKEN)
+# Di dalam src/main.py
+bot = telebot.TeleBot(BOT_TOKEN, threaded=True, num_threads=4)
+
+# Tambahkan baris ini untuk mengubah timeout global bot menjadi 60 detik
+telebot.apihelper.CONNECT_TIMEOUT = 60
+telebot.apihelper.READ_TIMEOUT = 60
 
 # Inisialisasi database SQLite
 init_db()

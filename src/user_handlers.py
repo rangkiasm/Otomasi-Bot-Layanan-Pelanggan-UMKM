@@ -76,19 +76,36 @@ def register_user_handlers(bot: TeleBot):
                 os.makedirs("downloads", exist_ok=True)
                 local_file_path = os.path.join("downloads", f"{user_id}_{file_name}")
                 
-                # Unduh file mentah dari Telegram
                 downloaded_file = bot.download_file(file_info.file_path)
                 with open(local_file_path, 'wb') as f:
                     f.write(downloaded_file)
                 
-                # --- PROSES KOMPRESI OTOMATIS BERDASARKAN EKSTENSI ---
+                # --- KOMPRESI & FITUR ESTIMASI HARGA PDF ---
+                pdf_info_text = ""
                 if ext in ['.jpg', '.jpeg', '.png']:
-                    # Kompres gambar dan timpa file dengan hasil kompresi
                     compress_image(local_file_path, local_file_path, quality=60)
                 elif ext == '.pdf':
-                    # Kompres dokumen PDF
                     compress_pdf(local_file_path, local_file_path)
-                # ----------------------------------------------------
+                    
+                    # Hitung jumlah halaman PDF secara otomatis
+                    try:
+                        reader = PdfReader(local_file_path)
+                        total_pages = len(reader.pages)
+                        
+                        # Tarif per halaman (bisa disesuaikan)
+                        # Contoh: Hitam Putih Rp 500/halaman, Warna Rp 1.500/halaman
+                        price_bw = total_pages * 500
+                        price_color = total_pages * 1500
+                        
+                        pdf_info_text = (
+                            f"\n📊 *Estimasi Dokumen PDF:*\n"
+                            f"• Total Halaman: `{total_pages} Halaman`\n"
+                            f"• Cetak Hitam Putih (BW): `Rp {price_bw:,}`\n"
+                            f"• Cetak Berwarna (Color): `Rp {price_color:,}`\n"
+                        )
+                    except Exception as pdf_err:
+                        print(f"Gagal membaca halaman PDF: {pdf_err}")
+                # ---------------------------------------------
                 
                 username = message.from_user.username or "Tanpa Username"
                 queue_id = create_order(user_id, username, "Print Dokumen / Gambar", local_file_path)
@@ -98,17 +115,19 @@ def register_user_handlers(bot: TeleBot):
                     message,
                     f"✅ *File Berhasil Diunggah & Dikompres!*\n\n"
                     f"📁 File: `{file_name}`\n"
-                    f"🔑 Queue ID: `{queue_id}`\n\n"
+                    f"🔑 Queue ID: `{queue_id}`"
+                    f"{pdf_info_text}\n"
                     f"Gunakan `/status {queue_id}` untuk memantau pesanan.",
                     parse_mode="Markdown"
                 )
                 
                 if ADMIN_CHAT_ID:
                     admin_msg = (
-                        f"🔔 *PESANAN BARU MASUK (KOMPRESI AKTIF)*\n\n"
+                        f"🔔 *PESANAN BARU MASUK!*\n\n"
                         f"🔑 ID: `{queue_id}`\n"
                         f"👤 User: @{username} (ID: `{user_id}`)\n"
                         f"📦 Layanan: Print Dokumen / Gambar"
+                        f"{pdf_info_text}"
                     )
                     with open(local_file_path, 'rb') as doc_file:
                         bot.send_document(ADMIN_CHAT_ID, doc_file, caption=admin_msg, parse_mode="Markdown")
@@ -116,7 +135,6 @@ def register_user_handlers(bot: TeleBot):
             except Exception as e:
                 bot.reply_to(message, f"❌ Terjadi kesalahan saat memproses file: {e}")
 
-    # Handler Cek Status oleh Klien (/status <queue_id>)
     @bot.message_handler(commands=['status'])
     def handle_status(message):
         args = message.text.split()[1:]
@@ -159,7 +177,6 @@ def register_user_handlers(bot: TeleBot):
         bot.reply_to(message, response, parse_mode="Markdown")
 
 def compress_image(input_path, output_path, quality=60):
-    """Mengompres file gambar (jpg, jpeg, png) dengan mengurangi kualitasnya"""
     try:
         img = Image.open(input_path)
         if img.mode in ("RGBA", "P"):
@@ -171,16 +188,12 @@ def compress_image(input_path, output_path, quality=60):
         return False
 
 def compress_pdf(input_path, output_path):
-    """Mengompres file PDF dengan menghapus metadata dan mengoptimalkan objek"""
     try:
         reader = PdfReader(input_path)
         writer = PdfWriter()
-
         for page in reader.pages:
             writer.add_page(page)
-
         writer.compress_identical_objects()
-
         with open(output_path, "wb") as f_out:
             writer.write(f_out)
         return True
