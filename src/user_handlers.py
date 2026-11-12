@@ -60,13 +60,30 @@ def register_user_handlers(bot: TeleBot):
             try:
                 file_info = None
                 file_name = ""
+                file_size = 0
                 
                 if message.content_type == 'document':
                     file_info = bot.get_file(message.document.file_id)
                     file_name = message.document.file_name
+                    file_size = message.document.file_size  # Ukuran dalam byte
                 elif message.content_type == 'photo':
-                    file_info = bot.get_file(message.photo[-1].file_id)
+                    # Ambil foto dengan resolusi tertinggi
+                    photo = message.photo[-1]
+                    file_info = bot.get_file(photo.file_id)
                     file_name = f"photo_{user_id}.jpg"
+                    file_size = photo.file_size
+                
+                # --- BATASAN UKURAN FILE (Maksimal 1 GB = 1 * 1024 * 1024 * 1024 bytes) ---
+                MAX_FILE_SIZE = 1 * 1024 * 1024 * 1024 
+                if file_size and file_size > MAX_FILE_SIZE:
+                    bot.reply_to(
+                        message,
+                        "❌ *Ukuran File Terlalu Besar!*\n\n"
+                        "Maaf, batas maksimal ukuran file yang dapat diunggah adalah **1 GB**.",
+                        parse_mode="Markdown"
+                    )
+                    return
+                # ------------------------------------------------------------------------
                 
                 ext = os.path.splitext(file_name)[1].lower()
                 if ext not in ['.pdf', '.jpg', '.jpeg', '.png']:
@@ -87,13 +104,10 @@ def register_user_handlers(bot: TeleBot):
                 elif ext == '.pdf':
                     compress_pdf(local_file_path, local_file_path)
                     
-                    # Hitung jumlah halaman PDF secara otomatis
                     try:
                         reader = PdfReader(local_file_path)
                         total_pages = len(reader.pages)
                         
-                        # Tarif per halaman (bisa disesuaikan)
-                        # Contoh: Hitam Putih Rp 500/halaman, Warna Rp 1.500/halaman
                         price_bw = total_pages * 500
                         price_color = total_pages * 1500
                         
