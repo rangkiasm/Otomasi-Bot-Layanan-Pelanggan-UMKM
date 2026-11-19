@@ -1,7 +1,13 @@
 import os
 import qrcode
 from telebot import TeleBot
-from database import get_orders_by_status, get_order_by_queue_id, set_order_unpaid, set_order_done
+from database import (
+    get_orders_by_status,
+    get_order_by_queue_id,
+    set_order_unpaid,
+    set_order_done,
+    set_order_rejected,
+)
 
 ADMIN_CHAT_ID = os.getenv("ADMIN_CHAT_ID")
 BASE_URL = os.getenv("BASE_URL", "http://localhost:5000")
@@ -14,14 +20,15 @@ def register_admin_handlers(bot: TeleBot):
             return
             
         args = message.text.split()[1:]
-        if not args or args[0] not in ['1', '2', '3', '4']:
+        if not args or args[0] not in ['1', '2', '3', '4', '5']:
             bot.reply_to(
                 message,
                 "⚠️ Format salah! Gunakan:\n"
                 "• `/list 1` - Antrean Masuk (*Queue*)\n"
                 "• `/list 2` - Menunggu Pembayaran (*Unpaid*)\n"
                 "• `/list 3` - Sedang Dikerjakan (*Working*)\n"
-                "• `/list 4` - Selesai (*Done*)",
+                "• `/list 4` - Selesai (*Done*)\n"
+                "• `/list 5` - Ditolak (*Rejected*)",
                 parse_mode="Markdown"
             )
             return
@@ -31,7 +38,8 @@ def register_admin_handlers(bot: TeleBot):
             '1': 'queue', 
             '2': 'unpaid', 
             '3': 'working', 
-            '4': 'done'
+            '4': 'done',
+            '5': 'rejected'
         }
         target_status = status_mapping[option]
         
@@ -138,7 +146,6 @@ def register_admin_handlers(bot: TeleBot):
         success = set_order_done(queue_id, pickup_date, pickup_location)
         
         if success:
-            # Kirim notifikasi sukses & info pengambilan langsung ke chat klien
             bot.send_message(
                 user_id,
                 f"🎉 *PESANAN ANDA SELESAI & SIAP DIAMBIL!*\n\n"
@@ -161,3 +168,55 @@ def register_admin_handlers(bot: TeleBot):
             )
         else:
             bot.reply_to(message, f"❌ Gagal memperbarui status pesanan ke Selesai.", parse_mode="Markdown")
+
+    # Fitur Admin: /reject <queue_id> <alasan>
+    @bot.message_handler(commands=['reject'])
+    def handle_admin_reject(message):
+        if ADMIN_CHAT_ID and str(message.from_user.id) != str(ADMIN_CHAT_ID):
+            bot.reply_to(message, "❌ Anda tidak memiliki hak akses sebagai admin.")
+            return
+
+        args = message.text.split(maxsplit=2)
+        if len(args) < 3 or not args[2].strip():
+            bot.reply_to(
+                message,
+                "⚠️ Format salah! Gunakan format:\n"
+                "`/reject <queue_id> <alasan>`\n\n"
+                "Contoh:\n`/reject c75f6451-3632 File buram, silakan unggah ulang`",
+                parse_mode="Markdown"
+            )
+            return
+
+        queue_id = args[1].strip()
+        reject_reason = args[2].strip()
+
+        order = get_order_by_queue_id(queue_id)
+        if not order:
+            bot.reply_to(message, f"❌ Queue ID `{queue_id}` tidak ditemukan di database.", parse_mode="Markdown")
+            return
+
+        user_id, username, layanan = order
+        success = set_order_rejected(queue_id, reject_reason)
+
+        if success:
+            bot.send_message(
+                user_id,
+                f"🚫 *PESANAN ANDA DITOLAK*\n\n"
+                f"🔑 Queue ID: `{queue_id}`\n"
+                f"📦 Layanan: {layanan}\n"
+                f"📝 Alasan: *{reject_reason}*\n\n"
+                f"Silakan periksa kembali pesanan Anda atau buat pesanan baru dengan `/buy`.",
+                parse_mode="Markdown"
+            )
+
+            bot.reply_to(
+                message,
+                f"✅ *Pesanan Berhasil Ditolak!*\n\n"
+                f"🔑 Queue ID: `{queue_id}`\n"
+                f"👤 Pemesan: @{username}\n"
+                f"📝 Alasan: {reject_reason}\n\n"
+                f"Notifikasi penolakan telah dikirim ke pelanggan.",
+                parse_mode="Markdown"
+            )
+        else:
+            bot.reply_to(message, "❌ Gagal memperbarui status pesanan menjadi rejected.", parse_mode="Markdown")

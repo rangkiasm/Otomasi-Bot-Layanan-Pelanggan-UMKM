@@ -155,25 +155,27 @@ def register_user_handlers(bot: TeleBot):
         if not args:
             bot.reply_to(message, "⚠️ Gunakan format: `/status <queue_id>`", parse_mode="Markdown")
             return
-            
+
         queue_id = args[0]
         order = get_order_details_for_user(queue_id)
-        
+
         if not order:
             bot.reply_to(message, f"❌ Queue ID `{queue_id}` tidak ditemukan di sistem.", parse_mode="Markdown")
             return
-            
-        layanan, status, pickup_date, pickup_location, created_at = order
-        
+
+        # Sesuaikan menjadi 6 kolom sesuai query di database.py
+        layanan, status, pickup_date, pickup_location, reject_reason, created_at = order
+
         status_descriptions = {
             'queue': 'Antrean Masuk (Menunggu Persetujuan Admin)',
             'unpaid': 'Menunggu Pembayaran (Silakan Scan QR Code)',
             'working': 'Sedang Dikerjakan oleh Pak Amir',
-            'done': 'Selesai & Siap Diambil'
+            'done': 'Selesai & Siap Diambil',
+            'rejected': 'Ditolak oleh Admin'
         }
-        
+
         status_text = status_descriptions.get(status, status.upper())
-        
+
         response = (
             f"🔍 *STATUS PESANAN ANDA*\n\n"
             f"🔑 Queue ID: `{queue_id}`\n"
@@ -181,13 +183,15 @@ def register_user_handlers(bot: TeleBot):
             f"📌 Status: *{status_text}*\n"
             f"⏰ Dibuat pada: {created_at}\n"
         )
-        
+
         if status == 'done' and pickup_date and pickup_location:
             response += (
                 f"\n📅 *Tanggal Pengambilan:* `{pickup_date}`\n"
                 f"📍 *Tempat Pengambilan:* `{pickup_location}`\n"
             )
-            
+        elif status == 'rejected' and reject_reason:
+            response += f"\n📝 *Alasan Penolakan:* `{reject_reason}`\n"
+
         bot.reply_to(message, response, parse_mode="Markdown")
 
 def compress_image(input_path, output_path, quality=60):

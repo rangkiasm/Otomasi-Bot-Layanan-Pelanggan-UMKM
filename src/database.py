@@ -1,4 +1,5 @@
 import sqlite3
+import uuid
 
 DB_NAME = "amirkhan.db"
 
@@ -16,24 +17,25 @@ def init_db():
             payment_token TEXT,
             pickup_date TEXT,
             pickup_location TEXT,
+            reject_reason TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
     # Proteksi migrasi otomatis jika tabel sudah terlanjur dibuat sebelumnya
-    try:
-        cursor.execute('ALTER TABLE pesanan ADD COLUMN pickup_date TEXT')
-    except sqlite3.OperationalError:
-        pass
-    try:
-        cursor.execute('ALTER TABLE pesanan ADD COLUMN pickup_location TEXT')
-    except sqlite3.OperationalError:
-        pass
-        
+    for column_def in [
+        'ALTER TABLE pesanan ADD COLUMN pickup_date TEXT',
+        'ALTER TABLE pesanan ADD COLUMN pickup_location TEXT',
+        'ALTER TABLE pesanan ADD COLUMN reject_reason TEXT'
+    ]:
+        try:
+            cursor.execute(column_def)
+        except sqlite3.OperationalError:
+            pass
+
     conn.commit()
     conn.close()
 
 def create_order(user_id, username, layanan, file_path):
-    import uuid
     queue_id = str(uuid.uuid4())
     status = "queue"
     conn = sqlite3.connect(DB_NAME)
@@ -67,7 +69,6 @@ def get_order_by_queue_id(queue_id):
     return row
 
 def set_order_unpaid(queue_id):
-    import uuid
     payment_token = str(uuid.uuid4())
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
@@ -95,7 +96,6 @@ def set_order_working_by_token(payment_token):
     return success
 
 def set_order_done(queue_id, pickup_date, pickup_location):
-    """Mengubah status menjadi done beserta jadwal dan tempat pengambilan"""
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
     cursor.execute('''
@@ -108,12 +108,25 @@ def set_order_done(queue_id, pickup_date, pickup_location):
     conn.close()
     return success
 
-def get_order_details_for_user(queue_id):
-    """Mengambil detail lengkap pesanan untuk pengecekan status oleh user"""
+def set_order_rejected(queue_id, reject_reason):
+    """Mengubah status pesanan menjadi rejected beserta alasan penolakannya"""
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
     cursor.execute('''
-        SELECT layanan, status, pickup_date, pickup_location, created_at 
+        UPDATE pesanan 
+        SET status = 'rejected', reject_reason = ? 
+        WHERE queue_id = ?
+    ''', (reject_reason, queue_id))
+    success = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return success
+
+def get_order_details_for_user(queue_id):
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    cursor.execute('''
+        SELECT layanan, status, pickup_date, pickup_location, reject_reason, created_at 
         FROM pesanan WHERE queue_id = ?
     ''', (queue_id,))
     row = cursor.fetchone()
