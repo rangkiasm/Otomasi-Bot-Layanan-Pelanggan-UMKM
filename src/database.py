@@ -132,3 +132,18 @@ def get_order_details_for_user(queue_id):
     row = cursor.fetchone()
     conn.close()
     return row
+
+def get_orders_by_user(user_id, limit=5):
+    """Mengambil daftar pesanan terbaru milik user tertentu"""
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    cursor.execute('''
+        SELECT queue_id, layanan, status, created_at
+        FROM pesanan
+        WHERE user_id = ?
+        ORDER BY created_at DESC
+        LIMIT ?
+    ''', (user_id, limit))
+    rows = cursor.fetchall()
+    conn.close()
+    return rows
