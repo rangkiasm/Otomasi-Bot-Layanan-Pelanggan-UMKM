@@ -1,0 +1,24 @@
+2026-11-27 08:11:04,658 [INFO] Berhasil memuat data toko dari info.txt.
+2026-11-27 08:11:04,691 [INFO] Chatbot siap digunakan. Ketik 'exit' atau 'quit' untuk keluar.
+2026-11-27 08:11:33,446 [INFO] Mengirim pesan pengguna ke Groq API...
+2026-11-27 08:11:34,179 [INFO] HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-11-27 08:11:34,198 [INFO] Respons AI berhasil diterima.
+2026-11-27 08:12:00,295 [INFO] Mengirim pesan pengguna ke Groq API...
+2026-11-27 08:12:01,008 [INFO] HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-11-27 08:12:01,009 [INFO] Respons AI berhasil diterima.
+2026-11-27 08:12:04,982 [INFO] Pengguna keluar dari sesi chat.
+2026-12-01 10:47:08,778 [INFO] Berhasil memuat data toko dari info.txt.
+2026-12-01 10:47:08,808 [INFO] Chatbot siap digunakan. Ketik 'exit' atau 'quit' untuk keluar.
+2026-12-01 10:47:18,240 [INFO] Sesi dihentikan oleh pengguna.
+2026-12-01 10:47:21,206 [INFO] Berhasil memuat data toko dari info.txt.
+2026-12-01 10:47:21,228 [INFO] Chatbot siap digunakan. Ketik 'exit' atau 'quit' untuk keluar.
+2026-12-01 10:47:31,009 [INFO] Mengirim pesan pengguna ke Groq API...
+2026-12-01 10:47:31,831 [INFO] HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-01 10:47:31,848 [INFO] Respons AI berhasil diterima.
+2026-12-01 10:47:58,864 [INFO] Mengirim pesan pengguna ke Groq API...
+2026-12-01 10:47:59,714 [INFO] HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-01 10:47:59,715 [INFO] Respons AI berhasil diterima.
+2026-12-01 10:48:11,609 [INFO] Mengirim pesan pengguna ke Groq API...
+2026-12-01 10:48:12,301 [INFO] HTTP Request: POST https://api.groq.com/openai/v1/chat/completions "HTTP/1.1 200 OK"
+2026-12-01 10:48:12,302 [INFO] Respons AI berhasil diterima.
+2026-12-01 10:48:32,896 [INFO] Sesi dihentikan oleh pengguna.
