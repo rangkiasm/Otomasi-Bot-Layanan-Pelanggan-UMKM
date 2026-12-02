@@ -1,0 +1,32 @@
+NAMA TOKO: Amir Khan (Layanan Cetak & Jasa via Telegram Bot)
+
+LAYANAN TERSEDIA:
+1. Print Dokumen / Gambar
+   - Format yang didukung: .pdf, .jpg, .jpeg, .png
+   - Ukuran file maksimal: 1 GB
+   - File gambar dan PDF akan otomatis dikompres saat diunggah.
+   - Estimasi harga cetak PDF:
+     * Cetak Hitam Putih (BW): Rp 500 per halaman
+     * Cetak Berwarna (Color): Rp 1.500 per halaman
+2. Membuat Undangan
+   - Status layanan: Segera hadir (silakan pilih layanan lain atau hubungi admin).
+3. Jasa Lain
+   - Permintaan jasa khusus akan di-review terlebih dahulu oleh admin.
+
+ALUR PESANAN & STATUS:
+- Pengguna dapat memesan lewat menu "🛒 Pesan Layanan" atau perintah "/buy <nomor_layanan>".
+- Setiap pesanan mendapatkan Queue ID untuk memantau status lewat "🔍 Cek Status" atau "/status <id>".
+- Tahapan status pesanan:
+  * Antrean Masuk (Menunggu Persetujuan Admin)
+  * Menunggu Pembayaran (Silakan Scan QR Code)
+  * Sedang Dikerjakan oleh Pak Amir
+  * Selesai & Siap Diambil (mencakup informasi tanggal dan tempat pengambilan)
+  * Ditolak oleh Admin (mencakup alasan penolakan)
+
+PERINTAH & MENU BOT:
+- /start atau /banner / "📋 Menu Utama": Menampilkan panduan utama.
+- "🛒 Pesan Layanan" atau /buy: Memilih layanan.
+- "🔍 Cek Status" atau /status: Mengecek progres pesanan.
+
+CATATAN PENTING:
+- Jam operasional, lokasi pengambilan detail, atau rincian harga di luar yang tercantum di atas belum tercatat di info dasar ini—arahkan pengguna ke admin jika menanyakan hal tersebut.
