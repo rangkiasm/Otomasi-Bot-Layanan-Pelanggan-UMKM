@@ -10,19 +10,38 @@ from groq import Groq
 
 load_dotenv()
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    datefmt="%H:%M:%S",
-)
+# --- CONFIGURE DUAL LOGGING (Console + critical.log) ---
 logger = logging.getLogger("amir_khan_real_bot")
+logger.setLevel(logging.INFO)
+
+# Formatter for logs
+log_formatter = logging.Formatter(
+    "%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S"
+)
+
+# 1. Console Handler (INFO level and above)
+console_handler = logging.StreamHandler()
+console_handler.setLevel(logging.INFO)
+console_handler.setFormatter(log_formatter)
+logger.addHandler(console_handler)
+
+# 2. File Handler for Critical Errors (ERROR level and above -> critical.log)
+file_handler = logging.FileHandler("critical.log", encoding="utf-8")
+file_handler.setLevel(logging.ERROR)
+file_handler.setFormatter(log_formatter)
+logger.addHandler(file_handler)
 
 api_key = os.getenv("GROQ_API_KEY")
 if not api_key:
   logger.critical("GROQ_API_KEY not found in .env")
   raise RuntimeError("GROQ_API_KEY not found in .env")
 
-store_data = Path("store_info.txt").read_text(encoding="utf-8")
+store_path = Path("store_info.txt")
+if not store_path.exists():
+  logger.critical("store_info.txt is missing from the working directory!")
+  raise FileNotFoundError("store_info.txt not found")
+
+store_data = store_path.read_text(encoding="utf-8")
 client = Groq(api_key=api_key)
 MODEL_NAME = "openai/gpt-oss-20b"
 
@@ -33,6 +52,7 @@ DB_NAME = "../src/amirkhan.db"
 def get_user_orders(user_id: int) -> str:
   """Query the real 'pesanan' table in SQLite for a specific user_id."""
   if not Path(DB_NAME).exists():
+    # This logs to console AND appends immediately to critical.log
     logger.error("Database file %s not found!", DB_NAME)
     return json.dumps(
         {"found": False, "error": "database_file_missing"}, ensure_ascii=False
@@ -72,6 +92,7 @@ def get_user_orders(user_id: int) -> str:
 
     return json.dumps({"found": True, "orders": orders}, ensure_ascii=False)
   except Exception as e:
+    # Captures bad SQL, locked database, or schema mismatch -> writes to critical.log
     logger.error("Database error in get_user_orders: %s", e)
     return json.dumps(
         {"found": False, "error": "database_query_error"}, ensure_ascii=False
@@ -126,9 +147,7 @@ class SlidingWindowRateLimiter:
 
 
 limiter = SlidingWindowRateLimiter(max_requests=5, window_seconds=30)
-
-# Test user_id matching an integer in your real database table
-CURRENT_USER_ID = 5972285735
+CURRENT_USER_ID = 5972285722
 
 SYSTEM_PROMPT = f"""Kamu adalah asisten layanan pelanggan untuk toko Amir Khan.
 Aturan:
@@ -178,6 +197,7 @@ while True:
     )
   except Exception as exc:
     messages.pop()
+    # Captures Groq API outages / bad keys -> writes to critical.log
     logger.error("Groq API call failed: %s", exc)
     print(": Maaf, terjadi gangguan saat menghubungi layanan.")
     continue

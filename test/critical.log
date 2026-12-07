@@ -1,0 +1,2 @@
+09:04:02 [ERROR] Database file ../src/amir_khan.db not found!
+09:08:02 [ERROR] Groq API call failed: Error code: 401 - {'error': {'message': 'Invalid API Key', 'type': 'invalid_request_error', 'code': 'invalid_api_key'}}
