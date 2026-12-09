@@ -1,2 +1,6 @@
 09:04:02 [ERROR] Database file ../src/amir_khan.db not found!
 09:08:02 [ERROR] Groq API call failed: Error code: 401 - {'error': {'message': 'Invalid API Key', 'type': 'invalid_request_error', 'code': 'invalid_api_key'}}
+08:43:28 [CRITICAL] Telegram API rejected admin message (chat_id=999999999, code=401): Unauthorized
+08:43:29 [ERROR] Telegram Markdown parse error (code=401): Unauthorized
+08:43:52 [CRITICAL] Telegram API rejected admin message (chat_id=999999999, code=401): Unauthorized
+08:43:52 [ERROR] Telegram Markdown parse error (code=401): Unauthorized
