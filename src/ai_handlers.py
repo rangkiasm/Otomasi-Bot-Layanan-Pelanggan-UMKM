@@ -1,16 +1,16 @@
 from collections import deque
-import logging
 import os
 from pathlib import Path
 import time
-from telebot import TeleBot
 from groq import Groq
+from telebot import TeleBot
+from ai_logger import setup_ai_logger
 
-logger = logging.getLogger("amir_khan_bot")
+logger, admin_alert_handler = setup_ai_logger("amir_khan_bot")
 
 api_key = os.getenv("GROQ_API_KEY")
 if not api_key:
-    logger.critical("GROQ_API_KEY not found in .env")
+    logger.warning("GROQ_API_KEY not found in .env during module import")
 
 store_path = Path("store_info.txt")
 store_data = ""
@@ -53,6 +53,11 @@ user_conversations = {}
 
 
 def register_ai_handlers(bot: TeleBot):
+    admin_alert_handler.set_bot(bot)
+
+    if not client:
+        logger.critical("GROQ_API_KEY tidak ditemukan; asisten AI tidak aktif.")
+
     @bot.message_handler(commands=["ai"])
     def handle_ai_chat(message):
         if not client:
@@ -125,8 +130,10 @@ INFORMASI TOKO:
 
         except Exception as exc:
             messages.pop()  # Hapus pesan user yang gagal diproses
-            logger.error("Groq API call failed for user=%s: %s", user_id, exc)
+            logger.critical(
+                "Groq API call failed for user=%s: %s", user_id, exc
+            )
             bot.reply_to(
                 message,
-                "❌ Maaf, terjadi gangguan saat menghubungi asisten AI. Coba beberapa saat lagi.",
+                "❌ Maaf, terjadi gangguan saat menghubungi asisten AI. Admin sudah diberitahu.",
             )
