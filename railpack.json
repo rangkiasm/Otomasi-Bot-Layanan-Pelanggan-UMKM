@@ -2,6 +2,6 @@
   "$schema": "https://schema.railpack.com",
   "provider": "python",
   "deploy": {
-    "startCommand": "python -m src.main"
+    "startCommand": "PYTHONPATH=src python -m src.main"
   }
 }
