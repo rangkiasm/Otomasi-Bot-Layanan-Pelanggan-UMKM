@@ -1,0 +1,7 @@
+pyTelegramBotAPI
+qrcode
+groq
+python-dotenv
+Pillow
+pypdf
+Flask
