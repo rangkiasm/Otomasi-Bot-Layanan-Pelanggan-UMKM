@@ -10,7 +10,7 @@ from database import (
 )
 
 ADMIN_CHAT_ID = os.getenv("ADMIN_CHAT_ID")
-BASE_URL = os.getenv("BASE_URL", "http://localhost:5000")
+BASE_URL = os.getenv("BASE_URL", "https://otomasi-bot-layanan-pelanggan-umkm-production.up.railway.app")
 
 def register_admin_handlers(bot: TeleBot):
     @bot.message_handler(commands=['list'])
