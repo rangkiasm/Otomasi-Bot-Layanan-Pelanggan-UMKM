@@ -30,9 +30,9 @@ telebot.apihelper.READ_TIMEOUT = 60
 init_db()
 
 # Daftarkan handler user dan admin
+register_admin_handlers(bot)
 register_ai_handlers(bot)
 register_user_handlers(bot)
-register_admin_handlers(bot)
 
 if __name__ == '__main__':
     # Jalankan server Flask (Webhook) di background thread terpisah
